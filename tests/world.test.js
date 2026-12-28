@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {landmarks,WORLD} from '../src/data/world.js';
+import {blocked,slide} from '../src/engine/Collision.js';
+import {nearest} from '../src/engine/Interaction.js';
+import {Discovery} from '../src/systems/Discovery.js';
+test('six unique buildings with accessible entrance anchors',()=>{assert.equal(new Set(landmarks.map(p=>p.id)).size,6);for(const p of landmarks){assert.equal(blocked(p.x,p.z),true);assert.equal(blocked(...p.interaction),false);assert.equal(nearest(...p.interaction).id,p.id)}});
+test('spawn and roads are navigable; boundaries block movement',()=>{assert.equal(blocked(...WORLD.spawn),false);for(let x=-23;x<=23;x++)assert.equal(blocked(x,0),false);assert.equal(blocked(24,0),true);assert.equal(blocked(0,-20),true)});
+test('slide rejects movement into building',()=>{const p=landmarks[0];let pos={x:p.x,z:p.door[1]+.5};for(let i=0;i<30;i++)pos=slide(pos.x,pos.z,0,-.15);assert.ok(pos.z>=p.door[1]+.34)});
+test('proximity returns nothing outside radius',()=>assert.equal(nearest(...WORLD.spawn),undefined));
+test('discovery is unique, ignores invalid IDs, persists and resets',()=>{let value=null;globalThis.localStorage={getItem:()=>value,setItem:(key,v)=>{value=v}};const d=new Discovery;d.visit('invalid');d.visit('hq');d.visit('hq');assert.equal(d.count,1);for(const p of landmarks)d.visit(p.id);assert.equal(d.count,6);d.setQuality('low');assert.equal(new Discovery().quality,'low');assert.equal(new Discovery().count,6);d.reset();assert.equal(new Discovery().count,0);delete globalThis.localStorage});
+test('storage denial does not prevent play',()=>{Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw Error('disabled')}});const d=new Discovery;d.visit('games');assert.equal(d.count,1);delete globalThis.localStorage});
